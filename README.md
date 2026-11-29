@@ -55,24 +55,17 @@ set -a; source .env.local; set +a    # GEMINI_API_KEY（.env.local は git に�
 
 ### 初期設定（1回だけ）
 
-開発用とは別のフォルダに clone して、設定スクリプトを実行する。`gh` にログイン済みであること。
-
-```sh
-git clone https://github.com/Players1st/tokyo-update.git ~/Develop/P1st/tokyo-update-daily
-cd ~/Develop/P1st/tokyo-update-daily
-sh scripts/setup_local_daily.sh
-```
-
-そのフォルダに `.env.local`（`GEMINI_API_KEY`）を置き、Claude アプリで次のタスクを登録する。
+開発用のフォルダに `.venv`（`pip install -r requirements.txt`）と `.env.local`（`GEMINI_API_KEY`）があり、`gh` にログイン済みであること。Claude アプリで次のタスクを登録する。
 
 | 項目 | 値 |
 |---|---|
 | 名前 | tokyo-update-daily |
 | スケジュール | 毎日 8:55 |
-| フォルダ | `~/Develop/P1st/tokyo-update-daily`（Worktree は使わない） |
+| フォルダ | このリポジトリの開発用フォルダ |
+| Worktree | **オン**（オフだと、スクリプトは何もせず中止する） |
 | 指示 | `.github/local-daily-task.md を読み、その指示どおりに実行してください。` |
 
-専用フォルダでは、`scripts/local_guard.py` が、決めた操作（2つのコマンド、Web の検索と取得、記事関係のファイルの読み書き）以外を拒否する。作業を手で直すときは、開発用のフォルダを使う。
+Worktree をオンにすると、作業は専用の作業フォルダで行われ、開発中のファイルは変わらない。権限は、手元の Claude の設定がそのまま使われる。
 
 ## 毎朝の記事の対象エリア
 
