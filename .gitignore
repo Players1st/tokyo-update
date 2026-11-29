@@ -3,5 +3,7 @@
 /resources/_gen/
 .hugo_build.lock
 .env.local
+.daily-clone
+.claude/settings.local.json
 .venv/
 .work/
