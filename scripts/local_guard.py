@@ -22,7 +22,7 @@ READ_DIRS = ("content", "data", "prompts", "samples", ".github", ".work")
 READ_FILES = ("CLAUDE.md",)
 WRITE_DIRS = ("content/posts", ".work")
 WRITE_FILES = ("data/published-topics.json",)
-HARMLESS = ("WebSearch", "ToolSearch", "TodoWrite", "TaskCreate", "TaskUpdate", "TaskList", "TaskGet")
+HARMLESS = ("WebSearch", "ToolSearch", "SubagentHandback", "TodoWrite", "TaskCreate", "TaskUpdate", "TaskList", "TaskGet")
 
 
 def relative(path: str, cwd: str) -> str:
@@ -43,6 +43,11 @@ def decide(tool: str, args: dict, cwd: str) -> str:
     """許可するなら空文字、拒否するなら理由を返す。"""
     if tool in HARMLESS:
         return ""
+    if tool == "Agent":
+        # Web 取得が補助エージェント経由になる環境向け。補助エージェント内の操作も、このフックで判定される
+        if args.get("subagent_type") == "web-fetch" and not args.get("isolation"):
+            return ""
+        return "使える補助エージェントは web-fetch だけです"
     if tool == "Bash":
         if args.get("command", "").strip() in COMMANDS and os.path.realpath(cwd) == ROOT:
             return ""
