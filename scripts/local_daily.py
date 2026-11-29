@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""Mac の Claude アプリで動かす、毎朝の記事作成の前後の工程。標準ライブラリのみ（画像生成は別スクリプト）。
+
+自動実行専用のフォルダ（`.daily-clone` があるフォルダ）でだけ動く。使い方は `.github/local-daily-task.md`。
+
+  .venv/bin/python scripts/local_daily.py prepare   # main を最新にして、今日の指定を出力する
+  .venv/bin/python scripts/local_daily.py publish   # サムネ・機械チェック・プルリクエスト
+
+publish --dry-run は、画像生成・push・PR 作成をせずに、手前の確認だけを行う（動作確認用）。
+
+GEMINI_API_KEY は .env.local から読み、画像生成の工程にだけ渡す（出力しない）。
+GEMINI_IMAGE_MODEL は GitHub の Variables から読む。
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+WORK = ROOT / ".work"
+MARKER = ROOT / ".daily-clone"
+TOPICS = "data/published-topics.json"
+JST = timezone(timedelta(hours=9))
+SLUG = re.compile(r"\d{4}-\d{2}-\d{2}-[a-z0-9]+(-[a-z0-9]+)*")
+
+
+class Stop(Exception):
+    pass
+
+
+def run(*cmd: str, check: bool = True, env: dict = None) -> subprocess.CompletedProcess:
+    p = subprocess.run(cmd, cwd=str(ROOT), env=env, capture_output=True, text=True)
+    if check and p.returncode != 0:
+        raise Stop("コマンドが失敗しました: %s\n%s%s" % (" ".join(cmd[:3]), p.stdout, p.stderr))
+    return p
+
+
+def script(name: str, *args: str, check: bool = True, env: dict = None) -> subprocess.CompletedProcess:
+    return run(sys.executable, str(ROOT / "scripts" / name), *args, check=check, env=env)
+
+
+def changed_files() -> list:
+    """(状態, パス) の一覧。Git が無視するファイル（.work など）は含まない。"""
+    out = run("git", "status", "--porcelain", "-z", "--untracked-files=all", "--no-renames").stdout
+    return [(e[:2], e[3:]) for e in out.split("\0") if e]
+
+
+def sync_main() -> None:
+    # 前回の失敗で残った変更は、消さずに stash に退避する
+    if changed_files():
+        stamp = datetime.now(JST).strftime("%Y%m%d-%H%M%S")
+        run("git", "stash", "push", "--include-untracked", "-m", "local-daily-" + stamp)
+        print("前回の残りの変更を stash に退避しました: local-daily-" + stamp)
+    run("git", "switch", "-q", "main")
+    run("git", "pull", "-q", "--ff-only", "origin", "main")
+
+
+def existing_today(today: str) -> str:
+    """今日の記事がすでにある場合は、その理由を返す。"""
+    prs = json.loads(run("gh", "pr", "list", "--state", "open", "--limit", "100", "--json", "number,headRefName").stdout)
+    for pr in prs:
+        if pr["headRefName"].startswith("daily/%s-" % today):
+            return "今日の記事の PR（#%s）がすでに開いています" % pr["number"]
+    topics = json.loads((ROOT / TOPICS).read_text(encoding="utf-8"))
+    if any(t.get("date") == today for t in topics):
+        return "今日の記事は、すでに公開されています"
+    return ""
+
+
+def prepare() -> int:
+    sync_main()
+    now = datetime.now(JST)
+    today = now.strftime("%Y-%m-%d")
+    reason = existing_today(today)
+    if reason:
+        print("SKIP: " + reason)
+        return 0
+    shutil.rmtree(WORK, ignore_errors=True)
+    (WORK / "thumbnails").mkdir(parents=True)
+    hint = script("pick_ward.py").stdout.strip()
+    print("- 今日の日付と時刻: %s (JST)（日付は %s）" % (now.strftime("%Y-%m-%d %H:%M"), today))
+    print("- 作る記事の本数: 1")
+    print("- 区やテーマの指定: " + hint)
+    return 0
+
+
+def load_slugs() -> tuple:
+    path = WORK / "result.json"
+    if not path.is_file():
+        raise Stop("記事生成の結果（.work/result.json）がありません")
+    result = json.loads(path.read_text(encoding="utf-8"))
+    slugs = [a.get("slug", "") for a in result.get("articles", [])]
+    for s in slugs:
+        if not SLUG.fullmatch(s):
+            raise Stop("スラッグの形式が違います: %r" % s)
+    return slugs, result.get("skipped_reason", "")
+
+
+def check_changes(slugs: list) -> None:
+    """新しい記事フォルダと題材の記録以外が変わっていたら、PR を作らない。"""
+    prefixes = tuple("content/posts/%s/" % s for s in slugs)
+    for status, path in changed_files():
+        if status == "??" and path.startswith(prefixes):
+            continue
+        if status.strip() == "M" and path == TOPICS:
+            continue
+        raise Stop("想定外の変更があるため、中止しました: %s %s" % (status, path))
+    for s in slugs:
+        if not (ROOT / "content" / "posts" / s / "index.md").is_file():
+            raise Stop("記事がありません: " + s)
+
+
+def read_env_key(name: str) -> str:
+    path = ROOT / ".env.local"
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            m = re.match(r"\s*(?:export\s+)?%s\s*=\s*(.*)$" % name, line)
+            if m:
+                return m.group(1).strip().strip("\"'")
+    return ""
+
+
+def thumbnails(slugs: list) -> None:
+    """失敗しても、記事だけの PR は出す（PR 本文に「画像なし」と書かれる）。"""
+    key = read_env_key("GEMINI_API_KEY")
+    model = run("gh", "variable", "get", "GEMINI_IMAGE_MODEL", check=False).stdout.strip()
+    if not key or not model:
+        print("警告: GEMINI_API_KEY（.env.local）か GEMINI_IMAGE_MODEL（GitHub の Variables）がなく、画像を作れません")
+        return
+    env = dict(os.environ, GEMINI_API_KEY=key, GEMINI_IMAGE_MODEL=model)
+    for slug in slugs:
+        spec = WORK / "thumbnails" / (slug + ".yaml")
+        # YAML の保存先が、この記事以外を指していないことを確かめる
+        found = re.findall(r"^filename\s*:\s*[\"']?([^\"'\s#]+)", spec.read_text(encoding="utf-8"), flags=re.M) if spec.is_file() else []
+        if found != [slug + ".png"]:
+            print("警告: サムネ用 YAML がないか、filename が違います: " + slug)
+            continue
+        p = script("generate_thumbnail.py", str(spec), check=False, env=env)
+        print((p.stdout + p.stderr).strip())
+        if p.returncode != 0:
+            print("警告: サムネの生成に失敗しました: " + slug)
+
+
+def publish(dry_run: bool) -> int:
+    slugs, skipped = load_slugs()
+    if not slugs:
+        if changed_files():
+            run("git", "stash", "push", "--include-untracked", "-m", "local-daily-skipped")
+        print("今日は記事を作りませんでした: " + (skipped or "理由の記載なし"))
+        return 0
+    if run("git", "branch", "--show-current").stdout.strip() != "main":
+        raise Stop("main ブランチではありません")
+    check_changes(slugs)
+    dirs = ["content/posts/" + s for s in slugs]
+    script("set_post_date.py", *dirs)
+    if not dry_run:
+        thumbnails(slugs)
+    check = script("validate_post.py", "--allow-missing-image", "--json", *dirs, check=False)
+    (WORK / "validate.json").write_text(check.stdout, encoding="utf-8")
+    script("build_pr.py")
+    title = (WORK / "pr-title.txt").read_text(encoding="utf-8")
+    check_changes(slugs)
+    if dry_run:
+        print("--dry-run: 画像生成・push・PR 作成はしません。題名: " + title)
+        return 0
+    branch = "daily/%s" % datetime.now(JST).strftime("%Y-%m-%d-local-%H%M%S")
+    run("git", "switch", "-q", "-c", branch)
+    run("git", "add", "--", TOPICS, *dirs)
+    run("git", "commit", "-q", "-m", title)
+    run("git", "push", "-q", "origin", branch)
+    cmd = ["gh", "pr", "create", "--base", "main", "--head", branch, "--title", title,
+           "--body-file", str(WORK / "pr-body.md")]
+    if (WORK / "pr-has-errors").exists():
+        cmd.append("--draft")
+    url = run(*cmd).stdout.strip()
+    run("git", "switch", "-q", "main")
+    print("PR を作りました: " + url)
+    return 0
+
+
+def main(argv: list) -> int:
+    os.environ["TZ"] = "Asia/Tokyo"
+    if not MARKER.is_file():
+        print("中止: 自動実行専用のフォルダではありません（.daily-clone がありません）", file=sys.stderr)
+        return 1
+    try:
+        if argv == ["prepare"]:
+            return prepare()
+        if argv in (["publish"], ["publish", "--dry-run"]):
+            return publish("--dry-run" in argv)
+        print("使い方: local_daily.py prepare | publish [--dry-run]", file=sys.stderr)
+        return 1
+    except (Stop, OSError, ValueError) as e:
+        print("中止: %s" % e, file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

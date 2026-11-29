@@ -45,13 +45,42 @@ set -a; source .env.local; set +a    # GEMINI_API_KEY（.env.local は git に�
 
 `GEMINI_IMAGE_MODEL` は GitHub の Variables、`GEMINI_API_KEY` は Secrets から読む（コードには書かない）。
 
+## 毎朝の記事作成（Mac の Claude アプリ）
+
+毎朝 8:55 に、Mac の Claude アプリのスケジュールタスクが記事を作り、プルリクエストを出す。作業の指示は `.github/local-daily-task.md`。画像は Gemini API で作る。
+
+- 前提: Mac が起きていて、Claude アプリが起動していること（電源につなぎ、ふたを開け、アプリの「Keep computer awake」を有効にする）。寝ていて逃した回は、次の起動時に直近の1回だけ実行される。
+- 今日の記事の PR がすでにある場合や、公開済みの場合は、何も作らない。
+- 予備として、GitHub Actions の「Daily article」を手動実行できる。
+
+### 初期設定（1回だけ）
+
+開発用とは別のフォルダに clone して、設定スクリプトを実行する。`gh` にログイン済みであること。
+
+```sh
+git clone https://github.com/Players1st/tokyo-update.git ~/Develop/P1st/tokyo-update-daily
+cd ~/Develop/P1st/tokyo-update-daily
+sh scripts/setup_local_daily.sh
+```
+
+そのフォルダに `.env.local`（`GEMINI_API_KEY`）を置き、Claude アプリで次のタスクを登録する。
+
+| 項目 | 値 |
+|---|---|
+| 名前 | tokyo-update-daily |
+| スケジュール | 毎日 8:55 |
+| フォルダ | `~/Develop/P1st/tokyo-update-daily`（Worktree は使わない） |
+| 指示 | `.github/local-daily-task.md を読み、その指示どおりに実行してください。` |
+
+専用フォルダでは、`scripts/local_guard.py` が、決めた操作（2つのコマンド、Web の検索と取得、記事関係のファイルの読み書き）以外を拒否する。作業を手で直すときは、開発用のフォルダを使う。
+
 ## 毎朝の記事の対象エリア
 
-指定なしで実行すると、重点エリア（`hugo.toml` の `priorityWards`。現在は中野区・杉並区・世田谷区）だけを対象にする。3区のうち、記事がいちばん古い区を優先し、題材がなければ次の区に移る（`scripts/pick_ward.py`）。手動実行で「区やテーマの指定」に入力した場合は、その指定が優先される（重点エリアの限定はかからない）。
+記事作成を指定なしで実行すると、重点エリア（`hugo.toml` の `priorityWards`。現在は中野区・杉並区・世田谷区）だけを対象にする。3区のうち、記事がいちばん古い区を優先し、題材がなければ次の区に移る（`scripts/pick_ward.py`）。手動実行で「区やテーマの指定」に入力した場合は、その指定が優先される（重点エリアの限定はかからない）。
 
 ## 有料プランの記事（注文から公開まで）
 
-有料プラン（スポット・月額）の記事は、次の流れで作る。無料の毎朝記事（`daily-article.yml`）とは別に、手動で動かす。
+有料プラン（スポット・月額）の記事は、次の流れで作る。無料の毎朝記事とは別に、手動で動かす。
 
 1. フォーム（Formspree）の申し込みメールを確認し、Stripe の支払いリンクを送って、入金を確認する。
 2. GitHub で issue を作る（テンプレート「有料プランの注文」）。お名前・プラン・公開希望日・メモ・参考URL を貼り、入金確認にチェックする。**メールアドレスや電話番号は書かない**（このリポジトリは公開）。
