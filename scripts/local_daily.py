@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Mac の Claude アプリで動かす、毎朝の記事作成の前後の工程。標準ライブラリのみ（画像生成は別スクリプト）。
 
-自動実行専用のフォルダ（`.daily-clone` があるフォルダ）でだけ動く。使い方は `.github/local-daily-task.md`。
+Git の worktree の中でだけ動く（開発中の作業フォルダは変更しない）。使い方は `.github/local-daily-task.md`。
 
-  .venv/bin/python scripts/local_daily.py prepare   # main を最新にして、今日の指定を出力する
-  .venv/bin/python scripts/local_daily.py publish   # サムネ・機械チェック・プルリクエスト
+  python3 scripts/local_daily.py prepare   # worktree を最新の main にして、今日の指定を出力する
+  python3 scripts/local_daily.py publish   # サムネ・機械チェック・プルリクエスト
 
 publish --dry-run は、画像生成・push・PR 作成をせずに、手前の確認だけを行う（動作確認用）。
 
-GEMINI_API_KEY は .env.local から読み、画像生成の工程にだけ渡す（出力しない）。
+GEMINI_API_KEY は、元の作業フォルダの .env.local から読み、画像生成の工程にだけ渡す（出力しない）。
+画像生成には、元の作業フォルダの .venv（Pillow）を使う。
 GEMINI_IMAGE_MODEL は GitHub の Variables から読む。
 """
 from __future__ import annotations
@@ -24,7 +25,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / ".work"
-MARKER = ROOT / ".daily-clone"
 TOPICS = "data/published-topics.json"
 JST = timezone(timedelta(hours=9))
 SLUG = re.compile(r"\d{4}-\d{2}-\d{2}-[a-z0-9]+(-[a-z0-9]+)*")
@@ -41,8 +41,26 @@ def run(*cmd: str, check: bool = True, env: dict = None) -> subprocess.Completed
     return p
 
 
-def script(name: str, *args: str, check: bool = True, env: dict = None) -> subprocess.CompletedProcess:
-    return run(sys.executable, str(ROOT / "scripts" / name), *args, check=check, env=env)
+def script(name: str, *args: str, check: bool = True, env: dict = None,
+           python: str = sys.executable) -> subprocess.CompletedProcess:
+    return run(python, str(ROOT / "scripts" / name), *args, check=check, env=env)
+
+
+def git_dirs() -> tuple:
+    """(この作業フォルダの Git ディレクトリ, 共通の Git ディレクトリ)。worktree では2つが異なる。"""
+    out = run("git", "rev-parse", "--git-dir", "--git-common-dir").stdout.splitlines()
+    return tuple((ROOT / p).resolve() for p in out)
+
+
+def main_root() -> Path:
+    """元の作業フォルダ（.env.local と .venv がある場所）。"""
+    return git_dirs()[1].parent
+
+
+def require_worktree() -> None:
+    own, common = git_dirs()
+    if own == common:
+        raise Stop("開発用の作業フォルダでは実行しません。Claude アプリのタスクで Worktree をオンにしてください")
 
 
 def changed_files() -> list:
@@ -52,13 +70,11 @@ def changed_files() -> list:
 
 
 def sync_main() -> None:
-    # 前回の失敗で残った変更は、消さずに stash に退避する
+    """worktree を、最新の main の内容にする（ブランチは作らない）。"""
     if changed_files():
-        stamp = datetime.now(JST).strftime("%Y%m%d-%H%M%S")
-        run("git", "stash", "push", "--include-untracked", "-m", "local-daily-" + stamp)
-        print("前回の残りの変更を stash に退避しました: local-daily-" + stamp)
-    run("git", "switch", "-q", "main")
-    run("git", "pull", "-q", "--ff-only", "origin", "main")
+        raise Stop("この worktree に未コミットの変更が残っています。確認してください: " + str(ROOT))
+    run("git", "fetch", "-q", "origin", "main")
+    run("git", "switch", "-q", "--detach", "origin/main")
 
 
 def existing_today(today: str) -> str:
@@ -117,7 +133,7 @@ def check_changes(slugs: list) -> None:
 
 
 def read_env_key(name: str) -> str:
-    path = ROOT / ".env.local"
+    path = main_root() / ".env.local"
     if path.is_file():
         for line in path.read_text(encoding="utf-8").splitlines():
             m = re.match(r"\s*(?:export\s+)?%s\s*=\s*(.*)$" % name, line)
@@ -133,6 +149,10 @@ def thumbnails(slugs: list) -> None:
     if not key or not model:
         print("警告: GEMINI_API_KEY（.env.local）か GEMINI_IMAGE_MODEL（GitHub の Variables）がなく、画像を作れません")
         return
+    python = main_root() / ".venv" / "bin" / "python"
+    if not python.is_file():
+        print("警告: %s がなく、画像を作れません" % python)
+        return
     env = dict(os.environ, GEMINI_API_KEY=key, GEMINI_IMAGE_MODEL=model)
     for slug in slugs:
         spec = WORK / "thumbnails" / (slug + ".yaml")
@@ -141,7 +161,7 @@ def thumbnails(slugs: list) -> None:
         if found != [slug + ".png"]:
             print("警告: サムネ用 YAML がないか、filename が違います: " + slug)
             continue
-        p = script("generate_thumbnail.py", str(spec), check=False, env=env)
+        p = script("generate_thumbnail.py", str(spec), check=False, env=env, python=str(python))
         print((p.stdout + p.stderr).strip())
         if p.returncode != 0:
             print("警告: サムネの生成に失敗しました: " + slug)
@@ -150,12 +170,12 @@ def thumbnails(slugs: list) -> None:
 def publish(dry_run: bool) -> int:
     slugs, skipped = load_slugs()
     if not slugs:
-        if changed_files():
-            run("git", "stash", "push", "--include-untracked", "-m", "local-daily-skipped")
+        if any(path == TOPICS for _, path in changed_files()):
+            run("git", "checkout", "-q", "--", TOPICS)
         print("今日は記事を作りませんでした: " + (skipped or "理由の記載なし"))
         return 0
-    if run("git", "branch", "--show-current").stdout.strip() != "main":
-        raise Stop("main ブランチではありません")
+    if run("git", "branch", "--show-current").stdout.strip():
+        raise Stop("先に prepare を実行してください（worktree がブランチ上にあります）")
     check_changes(slugs)
     dirs = ["content/posts/" + s for s in slugs]
     script("set_post_date.py", *dirs)
@@ -179,17 +199,17 @@ def publish(dry_run: bool) -> int:
     if (WORK / "pr-has-errors").exists():
         cmd.append("--draft")
     url = run(*cmd).stdout.strip()
-    run("git", "switch", "-q", "main")
+    # push 済みのローカルブランチは残さない
+    run("git", "switch", "-q", "--detach", "origin/main")
+    run("git", "branch", "-q", "-D", branch)
     print("PR を作りました: " + url)
     return 0
 
 
 def main(argv: list) -> int:
     os.environ["TZ"] = "Asia/Tokyo"
-    if not MARKER.is_file():
-        print("中止: 自動実行専用のフォルダではありません（.daily-clone がありません）", file=sys.stderr)
-        return 1
     try:
+        require_worktree()
         if argv == ["prepare"]:
             return prepare()
         if argv in (["publish"], ["publish", "--dry-run"]):
