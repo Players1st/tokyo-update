@@ -89,5 +89,12 @@
     "category": "event_spot",
     "topic": "二子玉川小学校体育館「みんなでたのしもう！クリスマスコンサート」（12/13 14:00開演、無料・申込不要）",
     "slug": "2026-11-29-setagaya-futako-christmas-concert"
+  },
+  {
+    "date": "2026-12-01",
+    "ward": "suginami",
+    "category": "event_spot",
+    "topic": "セシオン杉並クリスマスマーケット2026（12/12・13 11:00〜16:00、中庭のキッチンカー・ワークショップ）",
+    "slug": "2026-12-01-suginami-sesion-christmas-market"
   }
 ]
