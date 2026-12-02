@@ -96,5 +96,12 @@
     "category": "event_spot",
     "topic": "セシオン杉並クリスマスマーケット2026（12/12・13 11:00〜16:00、中庭のキッチンカー・ワークショップ）",
     "slug": "2026-12-01-suginami-sesion-christmas-market"
+  },
+  {
+    "date": "2026-12-02",
+    "ward": "nakano",
+    "category": "event_spot",
+    "topic": "中野和太鼓フェスタ2026（12/20 14:00開演、なかのZERO大ホール、入場無料、地元太鼓10組）",
+    "slug": "2026-12-02-nakano-wadaiko-festa"
   }
 ]
