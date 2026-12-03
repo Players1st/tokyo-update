@@ -103,5 +103,12 @@
     "category": "event_spot",
     "topic": "中野和太鼓フェスタ2026（12/20 14:00開演、なかのZERO大ホール、入場無料、地元太鼓10組）",
     "slug": "2026-12-02-nakano-wadaiko-festa"
+  },
+  {
+    "date": "2026-12-03",
+    "ward": "setagaya",
+    "category": "event_spot",
+    "topic": "玉川せせらぎホール「せたおん まちなかコンサート」クリスマスハープ（12/19 13:30・16:00、無料・申込不要）",
+    "slug": "2026-12-03-setagaya-tamagawa-seseragi-harp-concert"
   }
 ]
