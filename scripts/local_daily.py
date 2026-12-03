@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / ".work"
 TOPICS = "data/published-topics.json"
 JST = timezone(timedelta(hours=9))
+CLEANUP_MIN_AGE_HOURS = 24
 SLUG = re.compile(r"\d{4}-\d{2}-\d{2}-[a-z0-9]+(-[a-z0-9]+)*")
 
 
@@ -77,6 +78,70 @@ def sync_main() -> None:
     run("git", "switch", "-q", "--detach", "origin/main")
 
 
+def worktrees() -> list:
+    """(パス, HEAD, ブランチ名 or None, ロック中か) の一覧。"""
+    out = run("git", "worktree", "list", "--porcelain").stdout
+    found = []
+    for block in out.strip().split("\n\n"):
+        info = {}
+        for line in block.splitlines():
+            key, _, value = line.partition(" ")
+            info[key] = value
+        if "worktree" in info:
+            branch = info.get("branch", "").replace("refs/heads/", "") or None
+            found.append((Path(info["worktree"]), info.get("HEAD", ""), branch, "locked" in info))
+    return found
+
+
+def merged_into_main(commit: str) -> bool:
+    return run("git", "merge-base", "--is-ancestor", commit, "origin/main", check=False).returncode == 0
+
+
+def removable(path: Path, min_age_hours: float) -> str:
+    """片付けてよい worktree なら空文字、だめなら理由を返す。"""
+    try:
+        st = path.stat()
+    except OSError:
+        return "フォルダがありません"
+    age = (datetime.now().timestamp() - getattr(st, "st_birthtime", st.st_mtime)) / 3600
+    if age < min_age_hours:
+        return "作成から%d時間未満" % min_age_hours
+    p = run("git", "-C", str(path), "status", "--porcelain", "--untracked-files=all", "--ignored", check=False)
+    if p.returncode != 0:
+        return "状態を確認できません"
+    for line in p.stdout.splitlines():
+        if not line.startswith("!! .work/"):  # 実行時の作業用ファイル（.work/）だけは、無視してよい
+            return "変更が残っています"
+    return ""
+
+
+def cleanup(min_age_hours: float = CLEANUP_MIN_AGE_HOURS) -> list:
+    """古い worktree と、main に取り込み済みの claude/ ブランチを片付ける。失敗しても止めない。"""
+    notes = []
+    try:
+        run("git", "worktree", "prune")
+        run("git", "fetch", "-q", "--prune", "origin")
+        base = (main_root() / ".claude" / "worktrees").resolve()
+        for path, head, branch, locked in worktrees():
+            path = path.resolve()
+            if path == ROOT or base not in path.parents or locked:
+                continue
+            if not head or not merged_into_main(head):
+                continue
+            if removable(path, min_age_hours):
+                continue
+            if run("git", "worktree", "remove", "--force", str(path), check=False).returncode == 0:
+                notes.append("worktree を削除: " + path.name)
+        in_use = {b for _, _, b, _ in worktrees() if b}
+        for name in run("git", "for-each-ref", "--format=%(refname:short)", "refs/heads/claude/").stdout.split():
+            if name not in in_use and merged_into_main(name):
+                if run("git", "branch", "-D", name, check=False).returncode == 0:
+                    notes.append("ブランチを削除: " + name)
+    except (Stop, OSError) as e:
+        notes.append("片付けを中断しました: %s" % str(e).splitlines()[0])
+    return notes
+
+
 def existing_today(today: str) -> str:
     """今日の記事がすでにある場合は、その理由を返す。"""
     prs = json.loads(run("gh", "pr", "list", "--state", "open", "--limit", "100", "--json", "number,headRefName").stdout)
@@ -91,6 +156,13 @@ def existing_today(today: str) -> str:
 
 def prepare() -> int:
     sync_main()
+    code = prepare_today()
+    for note in cleanup():  # 片付けの結果は、最後に出力する（先頭の SKIP: などの判定を邪魔しない）
+        print("片付け: " + note)
+    return code
+
+
+def prepare_today() -> int:
     now = datetime.now(JST)
     today = now.strftime("%Y-%m-%d")
     reason = existing_today(today)
