@@ -47,10 +47,31 @@ def load_thumb_yaml(slug: str) -> dict:
 
 SITE_URL = "https://tokyo-update.com"
 MAX_HASHTAGS = 3
+SITE_HASHTAG = "#TokyoUpdate"
+X_LIMIT = 280  # X の文字数の上限（日本語などは1文字を2、URL は23と数える）
+X_URL_LENGTH = 23
 
 
-def x_post_text(slug: str, fm: dict) -> str:
-    """X 投稿文を機械的に作る（AI は使わない）。題名＋記事 URL＋タグ由来のハッシュタグ。"""
+def x_length(text: str) -> int:
+    """X の数え方に近い文字数。URL は23、半角などは1、それ以外（日本語など）は2。"""
+    n = 0
+    for part in re.split(r"(https?://\S+)", text):
+        if re.match(r"https?://", part):
+            n += X_URL_LENGTH
+        else:
+            n += sum(1 if ord(c) <= 0x10FF or 0x2000 <= ord(c) <= 0x200D or 0x2010 <= ord(c) <= 0x201F
+                     or 0x2032 <= ord(c) <= 0x2037 else 2 for c in part)
+    return n
+
+
+def station_tag(station: str) -> str:
+    """「阿佐ケ谷駅」→「#阿佐ケ谷駅」。形が違えば空文字。"""
+    s = re.sub(r"[\s#＃]+", "", str(station or ""))
+    return "#" + s if re.fullmatch(r"[^\s]{1,20}駅", s) else ""
+
+
+def x_post_text(slug: str, fm: dict, station: str = "") -> str:
+    """X 投稿文を機械的に作る（AI は使わない）。題名＋記事 URL＋ハッシュタグ（区名、駅名、タグ、#TokyoUpdate）。"""
     tags = fm.get("tags", [])
     if not isinstance(tags, list):
         tags = []
@@ -59,7 +80,10 @@ def x_post_text(slug: str, fm: dict) -> str:
     first = re.sub(r"[\s#＃]+", "", ward)
     if first and first != fm.get("ward", ""):
         hashtags.append("#" + first)
-    n_ward = len(hashtags)
+    st = station_tag(station)  # 最寄り駅（出典に書かれている場合だけ、記事生成の工程が result.json に書く）
+    if st and st not in hashtags:
+        hashtags.append(st)
+    n_fixed = len(hashtags)
     for t in tags:
         t = re.sub(r"[\s#＃]+", "", str(t))
         if t and "#" + t not in hashtags:
@@ -69,10 +93,12 @@ def x_post_text(slug: str, fm: dict) -> str:
     title = fm.get("title", slug)
     if fm.get("sponsored") is True:
         title = "【PR】" + title  # 有料・無料掲載の記事は、X の投稿にも PR と明記する
-    parts = [title, url]
-    if hashtags:
-        parts.append(" ".join(hashtags[:n_ward + MAX_HASHTAGS]))
-    return "\n\n".join(parts)
+    hashtags = [h for h in hashtags[:n_fixed + MAX_HASHTAGS] if h != SITE_HASHTAG]
+    while True:
+        text = "\n\n".join([title, url, " ".join(hashtags + [SITE_HASHTAG])])
+        if x_length(text) <= X_LIMIT or len(hashtags) <= n_fixed:
+            return text
+        hashtags.pop()  # 長すぎるときは、タグ由来のハッシュタグを後ろから減らす
 
 
 def load_order() -> dict:
@@ -90,6 +116,7 @@ def main() -> int:
     result = json.loads((WORK / "result.json").read_text(encoding="utf-8"))
     slugs = [a["slug"] for a in result.get("articles", [])]
     unverified_by_slug = {a["slug"]: a.get("unverified", []) for a in result.get("articles", [])}
+    station_by_slug = {a["slug"]: a.get("station", "") for a in result.get("articles", [])}
     validate = {}
     vpath = WORK / "validate.json"
     if vpath.is_file():
@@ -137,7 +164,7 @@ def main() -> int:
             lines.append("- **画像なし**（生成に失敗しました。記事だけの PR です。Actions のログを確認してください）")
         lines.append("")
         lines.append("### X 投稿文（手動投稿用。コピーして使えます）")
-        lines += ["```", x_post_text(slug, fm), "```", ""]
+        lines += ["```", x_post_text(slug, fm, station_by_slug.get(slug, "")), "```", ""]
         lines.append("### 機械チェック: %s" % ("**NG**" if v["errors"] else "OK"))
         lines += ["- エラー: " + e for e in v["errors"]]
         lines += ["- 警告: " + w for w in v["warnings"]]
