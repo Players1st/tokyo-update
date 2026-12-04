@@ -110,5 +110,12 @@
     "category": "event_spot",
     "topic": "玉川せせらぎホール「せたおん まちなかコンサート」クリスマスハープ（12/19 13:30・16:00、無料・申込不要）",
     "slug": "2026-12-03-setagaya-tamagawa-seseragi-harp-concert"
+  },
+  {
+    "date": "2026-12-04",
+    "ward": "suginami",
+    "category": "gourmet",
+    "topic": "すぎなみ産野菜と草花即売会（杉並区役所前、12/4・15・25 10:00〜14:00、売り切れ次第終了）",
+    "slug": "2026-12-04-suginami-sanya-vegetable-flower-market"
   }
 ]
