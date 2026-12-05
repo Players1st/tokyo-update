@@ -117,5 +117,12 @@
     "category": "gourmet",
     "topic": "すぎなみ産野菜と草花即売会（杉並区役所前、12/4・15・25 10:00〜14:00、売り切れ次第終了）",
     "slug": "2026-12-04-suginami-sanya-vegetable-flower-market"
+  },
+  {
+    "date": "2026-12-05",
+    "ward": "nakano",
+    "category": "event_spot",
+    "topic": "トーキョーナカノショウ2026（12/6 11:00〜17:00、中野駅周辺の広場、ステージ・ワークショップ・スタンプラリー、入場無料）",
+    "slug": "2026-12-05-nakano-tokyo-nakano-show"
   }
 ]
