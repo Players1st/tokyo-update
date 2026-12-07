@@ -124,5 +124,12 @@
     "category": "event_spot",
     "topic": "トーキョーナカノショウ2026（12/6 11:00〜17:00、中野駅周辺の広場、ステージ・ワークショップ・スタンプラリー、入場無料）",
     "slug": "2026-12-05-nakano-tokyo-nakano-show"
+  },
+  {
+    "date": "2026-12-07",
+    "ward": "setagaya",
+    "category": "event_spot",
+    "topic": "冬の大蔵マルシェ×ユニバーサルスポーツ（12/19 10:00〜14:00、総合運動場・大蔵第二運動場、入場無料）",
+    "slug": "2026-12-07-setagaya-okura-winter-marche"
   }
 ]
