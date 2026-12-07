@@ -131,5 +131,12 @@
     "category": "event_spot",
     "topic": "冬の大蔵マルシェ×ユニバーサルスポーツ（12/19 10:00〜14:00、総合運動場・大蔵第二運動場、入場無料）",
     "slug": "2026-12-07-setagaya-okura-winter-marche"
+  },
+  {
+    "date": "2026-12-08",
+    "ward": "suginami",
+    "category": "life",
+    "topic": "すぎなみアートウオーク（阿佐谷・高円寺の7か所のアートサインをめぐるウオーキング、〜2027/3/21、なみチャレで健康ポイント）",
+    "slug": "2026-12-08-suginami-art-walk"
   }
 ]
