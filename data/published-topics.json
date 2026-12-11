@@ -152,5 +152,12 @@
     "category": "event_spot",
     "topic": "世田谷のボロ市（12/15・16 9:00〜20:00、ボロ市通り周辺、交流自治体のふるさと物産展も同時開催）",
     "slug": "2026-12-10-setagaya-boroichi-december"
+  },
+  {
+    "date": "2026-12-11",
+    "ward": "suginami",
+    "category": "gourmet",
+    "topic": "小千谷ふるさと市場（杉並区役所中杉通り入り口前、12/21 11:00〜14:00、売り切れ次第終了、新潟県小千谷市の笹団子・小千谷そばなど）",
+    "slug": "2026-12-11-suginami-ojiya-furusato-ichiba"
   }
 ]
