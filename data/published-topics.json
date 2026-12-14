@@ -166,5 +166,12 @@
     "category": "event_spot",
     "topic": "いけ花ワークショップ～お正月の花をいけよう～（12/20 中野区役所1階ナカノバ、10〜18歳・区内在住在勤在学、無料、追加募集12/16まで先着順、作品展示12/27ごろまで）",
     "slug": "2026-12-14-nakano-ikebana-new-year-workshop"
+  },
+  {
+    "date": "2026-12-15",
+    "ward": "setagaya",
+    "category": "life",
+    "topic": "東京アプリの東京ポイントをせたがやPayのポイントに交換できるように（2026/11/17 10時開始、100:100、100pt単位、交換後の有効期限は6か月後の月末、一方向のみ）",
+    "slug": "2026-12-15-setagaya-tokyo-point-setagayapay"
   }
 ]
