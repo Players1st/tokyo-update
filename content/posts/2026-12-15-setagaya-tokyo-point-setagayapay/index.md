@@ -54,5 +54,5 @@ sponsored: false
 - 東京アプリ公式サイト「東京アプリ生活応援事業」 https://www.tokyoapp.metro.tokyo.lg.jp/tokyoapp-seikatsu-support/index.html
 - 東京アプリ お知らせ「東京ポイントから交換できる自治体サービスが追加されました！」（2026年11月17日） https://www.tokyoapp.metro.tokyo.lg.jp/news/2611172357.html
 - 東京アプリ よくある質問（東京ポイントの有効期限） https://www.tokyoapp.metro.tokyo.lg.jp/faq?id=53
-- せたがやPay公式サイト https://setagayapay.com （2026年12月15日の確認時点では、接続がタイムアウトして開けませんでした）
+- せたがやPay公式サイト https://setagayapay.com
 - 確認日：2026年12月15日（JST）
