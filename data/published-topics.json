@@ -180,5 +180,12 @@
     "category": "event_spot",
     "topic": "企画展「近衞文麿の大礼服」（荻外荘公園 展示棟、2026/10/24〜2027/2/14、9:00〜17:00、水曜・12/29〜1/1休館、入場無料）",
     "slug": "2026-12-16-suginami-tekigaiso-konoe-taireifuku"
+  },
+  {
+    "date": "2026-12-17",
+    "ward": "nakano",
+    "category": "event_spot",
+    "topic": "マジック銭湯「昭和浴場」大みそかのカウントダウンマジックショー（12/31 23:30〜翌2:00ごろ、当日15:30〜翌2:00営業、入浴料600円のみ、23回目、タジマジックさんマジック歴50周年でゲスト出演あり）",
+    "slug": "2026-12-17-nakano-showa-yokujo-countdown-magic"
   }
 ]
