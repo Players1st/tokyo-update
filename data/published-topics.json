@@ -173,5 +173,12 @@
     "category": "life",
     "topic": "東京アプリの東京ポイントをせたがやPayのポイントに交換できるように（2026/11/17 10時開始、100:100、100pt単位、交換後の有効期限は6か月後の月末、一方向のみ）",
     "slug": "2026-12-15-setagaya-tokyo-point-setagayapay"
+  },
+  {
+    "date": "2026-12-16",
+    "ward": "suginami",
+    "category": "event_spot",
+    "topic": "企画展「近衞文麿の大礼服」（荻外荘公園 展示棟、2026/10/24〜2027/2/14、9:00〜17:00、水曜・12/29〜1/1休館、入場無料）",
+    "slug": "2026-12-16-suginami-tekigaiso-konoe-taireifuku"
   }
 ]
