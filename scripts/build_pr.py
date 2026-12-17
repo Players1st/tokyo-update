@@ -2,7 +2,7 @@
 """毎朝のパイプラインのプルリクエスト本文（と題名）を作る。標準ライブラリのみ。
 
 入力（.work/ 以下）:
-  result.json              記事のスラッグと、確認できなかった項目 unverified（記事生成の工程が書く）
+  result.json              記事のスラッグ、確認できなかった項目 unverified、セルフレビューで直したこと review（記事生成の工程が書く）
   validate.json            validate_post.py --json の出力
   thumbnails/<スラッグ>.yaml  サムネ用 YAML（intent_ja / omitted_ja を読む）
 出力:
@@ -117,6 +117,7 @@ def main() -> int:
     slugs = [a["slug"] for a in result.get("articles", [])]
     unverified_by_slug = {a["slug"]: a.get("unverified", []) for a in result.get("articles", [])}
     station_by_slug = {a["slug"]: a.get("station", "") for a in result.get("articles", [])}
+    review_by_slug = {a["slug"]: a.get("review", []) for a in result.get("articles", [])}
     validate = {}
     vpath = WORK / "validate.json"
     if vpath.is_file():
@@ -153,6 +154,10 @@ def main() -> int:
                 lines.append("- …ほか %d 件" % (len(checks) - MAX_CHECK_LINES))
         else:
             lines.append("- なし")
+        lines.append("")
+        fixes = review_by_slug.get(slug, [])
+        lines.append("### セルフレビューで直したこと（%d 件）" % len(fixes))
+        lines += ["- " + f for f in fixes] if fixes else ["- なし"]
         lines.append("")
         lines.append("### サムネ")
         if has_image:
