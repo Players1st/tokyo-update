@@ -9,6 +9,11 @@
       <p>{{ site.Params.disclaimerNote }}</p>
     </div>
     <p class="footer-operator">運営者: <a href="{{ site.Params.operatorURL }}" target="_blank" rel="noopener">{{ site.Params.operatorName }}</a></p>
-    <p class="copy">© {{ now.Year }} {{ site.Title }}</p>
+    {{- /* 年はページを開いた時点の日本時間で表示する。JavaScript が動かないときは、ビルド時点の年のまま */}}
+    <p class="copy">© <span id="copy-year">{{ now.Year }}</span> {{ site.Title }}</p>
   </div>
 </footer>
+<script>
+  document.getElementById("copy-year").textContent =
+    new Intl.DateTimeFormat("en", { timeZone: "Asia/Tokyo", year: "numeric" }).format(new Date());
+</script>
