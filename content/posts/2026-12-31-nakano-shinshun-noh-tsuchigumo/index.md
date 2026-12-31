@@ -48,7 +48,6 @@ sponsored: false
 |---|---|
 | なかのZEROチケットセンター（本館1階） | 窓口 10:00〜19:00、支払いは現金のみ。電話 03-3382-9990 |
 | [なかのZEROオンラインチケット](https://www.s2.e-get.jp/piazzanaka/pt/) | なかのZERO窓口かセブンイレブンで、予約日から1週間以内に引き換え。セブンイレブンは手数料が別途必要（1件189円＋1枚127円） |
-| [カンフェティ](https://www.confetti-web.com/events/18356) | 一般料金から1,000円引きの「カンフェティ席」あり（1階席 5,000円、2階席 3,000円）。ファミリーマートで支払い・受け取り |
 | [イープラス](https://eplus.jp/sf/detail/4623510001) | セブンイレブンかファミリーマートで支払い・受け取り。1月29日（金）18:00まで受付 |
 
 - **販売は前日の1月29日（金）まで**の予定です。オンラインの受付状況や残席は、各窓口でご確認ください。
@@ -73,7 +72,6 @@ sponsored: false
 - ナカラボ「休館日のご案内（2026年12月29日 ~ 2027年1月3日）」 https://www.naka-lab.jp/news/2026-year-end
 - なかのZEROオンラインチケット https://www.s2.e-get.jp/piazzanaka/pt/
 - イープラス「新春能INなかのZERO 土蜘蛛」 https://eplus.jp/sf/detail/4623510001
-- カンフェティ「新春能 INなかのゼロ 土蜘蛛」 https://www.confetti-web.com/events/18356
 - 中野経済新聞「なかのZEROで新春能 小島英明さんの能『土蜘蛛』や野村萬斎さんの狂言も」（2026年11月27日） https://nakano.keizai.biz/headline/3455/
   - 公演チラシ（裏面）も、同紙の掲載画像で確認しました。 https://nakano.keizai.biz/photoflash/5621/
 - 確認日：2026年12月31日（JST）
