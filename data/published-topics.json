@@ -257,5 +257,12 @@
     "category": "gourmet",
     "topic": "世田谷駅近くのカフェ「Bake堂」（世田谷4丁目、2027/1/4オープン予定、8:00〜18:00・木曜定休、カレーコロネや焼き菓子、「202カリー堂」「101世田谷堂」に次ぐ3店舗目）",
     "slug": "2027-01-01-setagaya-bakedou-cafe-opening"
+  },
+  {
+    "date": "2027-01-02",
+    "ward": "suginami",
+    "category": "event_spot",
+    "topic": "日本フィル区役所ロビーコンサート（2027/1/19 12:10〜12:50、杉並区役所中棟1階ロビー、無料・申込不要・どなたでも、混雑時入場制限あり）",
+    "slug": "2027-01-02-suginami-nihonphil-lobby-concert"
   }
 ]
